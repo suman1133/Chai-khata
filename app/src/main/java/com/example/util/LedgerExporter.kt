@@ -3,12 +3,18 @@ package com.example.util
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.example.data.CompanySettings
+import com.example.data.CompanySettingsStore
 import com.example.data.CreditorSummary
 import com.example.data.LedgerTransaction
 import com.example.data.TeaBreakdown
@@ -16,14 +22,17 @@ import com.example.data.TransactionType
 import com.google.firebase.Timestamp
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.min
 
 object LedgerExporter {
 
     fun shareWhatsAppReminder(
         context: Context,
         summary: CreditorSummary,
-        breakdown: List<TeaBreakdown>
+        breakdown: List<TeaBreakdown>,
+        companySettings: CompanySettings = CompanySettings()
     ) {
+        val companyName = companySettings.effectiveCompanyName
         val teaLines = if (breakdown.isEmpty()) {
             "- Total Tea Assigned: ${formatKg(summary.totalAssignedKg)}"
         } else {
@@ -34,7 +43,7 @@ object LedgerExporter {
 
         val message = buildString {
             appendLine("Namaste ${summary.name},")
-            appendLine("Here is your ChaiKhata Tea Ledger summary:")
+            appendLine("Here is your $companyName Tea Ledger summary:")
             appendLine()
             appendLine("*Assigned Tea Inventory:*")
             appendLine(teaLines)
@@ -43,7 +52,7 @@ object LedgerExporter {
             appendLine("Total Paid: ${formatNepaliRupees(summary.totalPaidAmount)}")
             appendLine("*Balance To Receive: ${formatNepaliRupees(summary.balanceDue)}*")
             appendLine()
-            appendLine("Thank you!")
+            appendLine("Thank you — $companyName")
         }
 
         val cleanPhone = normalizePhoneForWhatsApp(summary.phone)
@@ -79,48 +88,80 @@ object LedgerExporter {
         context: Context,
         summary: CreditorSummary,
         breakdown: List<TeaBreakdown>,
-        transactions: List<LedgerTransaction>
+        transactions: List<LedgerTransaction>,
+        companySettings: CompanySettings = CompanySettings()
     ) {
         val doc = PdfDocument()
         val pageWidth = 595
         val pageHeight = 842
+        val companyName = companySettings.effectiveCompanyName
+        val logoBitmap = CompanySettingsStore.loadLogoBitmap(companySettings.logoPath)
 
-        val titlePaint = Paint().apply {
-            color = Color.rgb(18, 60, 47)
-            textSize = 18f
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(9, 9, 11)
+            textSize = 17f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val boldPaint = Paint().apply {
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(113, 113, 122)
+            textSize = 10f
+        }
+        val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             textSize = 11f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val textPaint = Paint().apply {
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.DKGRAY
             textSize = 10f
         }
         val linePaint = Paint().apply {
-            color = Color.LTGRAY
+            color = Color.rgb(228, 228, 231)
             strokeWidth = 1f
+        }
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(140, 140, 150)
+            textSize = 9f
         }
 
         var pageNum = 1
         var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
         var canvas = page.canvas
-        var y = 45f
+        drawReceiptWatermark(canvas, pageWidth, pageHeight, companySettings, logoBitmap)
+        drawPageFooter(canvas, pageWidth, pageHeight, companyName, pageNum, footerPaint)
+        var y = 42f
 
         fun ensureSpace(needed: Float) {
-            if (y + needed > pageHeight - 40) {
+            if (y + needed > pageHeight - 52) {
                 doc.finishPage(page)
                 pageNum++
                 page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
                 canvas = page.canvas
+                drawReceiptWatermark(canvas, pageWidth, pageHeight, companySettings, logoBitmap)
+                drawPageFooter(canvas, pageWidth, pageHeight, companyName, pageNum, footerPaint)
                 y = 45f
             }
         }
 
-        canvas.drawText("CHAIKHATA — TEA LEDGER STATEMENT", 40f, y, titlePaint)
-        y += 22f
+        // Header with optional company logo
+        var headerTextX = 40f
+        var headerBottomY = y + 18f
+        if (logoBitmap != null) {
+            val logoSize = 44f
+            val dest = fitBitmapRect(logoBitmap.width, logoBitmap.height, 40f, 34f, logoSize, logoSize)
+            val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(logoBitmap, Rect(0, 0, logoBitmap.width, logoBitmap.height), dest, logoPaint)
+            headerTextX = 96f
+            headerBottomY = 82f
+        }
+
+        canvas.drawText(companyName.uppercase(), headerTextX, y + 6f, titlePaint)
+        canvas.drawText("TEA LEDGER & CREDIT RECEIPT", headerTextX, y + 22f, subtitlePaint)
+        y = maxOf(y + 38f, headerBottomY + 8f)
+
+        canvas.drawLine(40f, y, pageWidth - 40f, y, linePaint)
+        y += 18f
+
         canvas.drawText("Creditor: ${summary.name}", 40f, y, boldPaint)
         y += 15f
         val contact = listOf(summary.phone, summary.address).filter { it.isNotBlank() }.joinToString(" • ")
@@ -134,10 +175,10 @@ object LedgerExporter {
         y += 20f
 
         canvas.drawText("Total Tea Assigned: ${formatKg(summary.totalAssignedKg)}", 40f, y, boldPaint)
-        canvas.drawText("Total Billed: ${formatNepaliRupees(summary.totalBilledAmount)}", 250f, y, boldPaint)
+        canvas.drawText("Total Billed: ${formatNepaliRupees(summary.totalBilledAmount)}", 265f, y, boldPaint)
         y += 16f
         canvas.drawText("Total Paid: ${formatNepaliRupees(summary.totalPaidAmount)}", 40f, y, boldPaint)
-        canvas.drawText("Balance Due: ${formatNepaliRupees(summary.balanceDue)}", 250f, y, boldPaint)
+        canvas.drawText("Balance Due: ${formatNepaliRupees(summary.balanceDue)}", 265f, y, boldPaint)
         y += 22f
 
         if (breakdown.isNotEmpty()) {
@@ -192,29 +233,117 @@ object LedgerExporter {
         }
 
         doc.finishPage(page)
+        logoBitmap?.recycle()
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val safeCompany = companyName.replace(Regex("[^A-Za-z0-9]"), "_").ifBlank { "Company" }
         val safeName = summary.name.replace(Regex("[^A-Za-z0-9]"), "_").ifBlank { "creditor" }
-        val file = File(exportDir, "ChaiKhata_${safeName}.pdf")
+        val file = File(exportDir, "${safeCompany}_${safeName}.pdf")
         FileOutputStream(file).use { doc.writeTo(it) }
         doc.close()
 
         shareFile(context, file, "application/pdf", "Share Statement PDF")
     }
 
+    private fun drawReceiptWatermark(
+        canvas: Canvas,
+        pageWidth: Int,
+        pageHeight: Int,
+        settings: CompanySettings,
+        logoBitmap: Bitmap?
+    ) {
+        if (!settings.watermarkEnabled) return
+
+        val centerX = pageWidth / 2f
+        val centerY = pageHeight / 2f
+
+        if (settings.useLogoAsWatermark && logoBitmap != null) {
+            val maxWmSize = 240f
+            val dest = fitBitmapRect(
+                srcWidth = logoBitmap.width,
+                srcHeight = logoBitmap.height,
+                boxLeft = centerX - maxWmSize / 2f,
+                boxTop = centerY - maxWmSize / 2f,
+                boxWidth = maxWmSize,
+                boxHeight = maxWmSize
+            )
+            val logoWmPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = 22
+            }
+            canvas.drawBitmap(logoBitmap, Rect(0, 0, logoBitmap.width, logoBitmap.height), dest, logoWmPaint)
+        }
+
+        val wmText = settings.effectiveWatermarkText.uppercase()
+        if (wmText.isNotBlank()) {
+            val fontSize = when {
+                wmText.length > 22 -> 34f
+                wmText.length > 14 -> 44f
+                else -> 56f
+            }
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(26, 24, 24, 27)
+                textSize = fontSize
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.save()
+            canvas.translate(centerX, centerY)
+            canvas.rotate(-32f)
+            val textOffsetY = if (settings.useLogoAsWatermark && logoBitmap != null) 145f else 18f
+            canvas.drawText(wmText, 0f, textOffsetY, wmPaint)
+            canvas.restore()
+        }
+    }
+
+    private fun drawPageFooter(
+        canvas: Canvas,
+        pageWidth: Int,
+        pageHeight: Int,
+        companyName: String,
+        pageNum: Int,
+        paint: Paint
+    ) {
+        canvas.drawText("Generated by $companyName", 40f, pageHeight - 24f, paint)
+        val pageLabel = "Page $pageNum"
+        val labelWidth = paint.measureText(pageLabel)
+        canvas.drawText(pageLabel, pageWidth - 40f - labelWidth, pageHeight - 24f, paint)
+    }
+
+    private fun fitBitmapRect(
+        srcWidth: Int,
+        srcHeight: Int,
+        boxLeft: Float,
+        boxTop: Float,
+        boxWidth: Float,
+        boxHeight: Float
+    ): RectF {
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            return RectF(boxLeft, boxTop, boxLeft + boxWidth, boxTop + boxHeight)
+        }
+        val scale = min(boxWidth / srcWidth.toFloat(), boxHeight / srcHeight.toFloat())
+        val drawW = srcWidth * scale
+        val drawH = srcHeight * scale
+        val left = boxLeft + (boxWidth - drawW) / 2f
+        val top = boxTop + (boxHeight - drawH) / 2f
+        return RectF(left, top, left + drawW, top + drawH)
+    }
+
     fun shareCreditorCsv(
         context: Context,
         summary: CreditorSummary,
-        transactions: List<LedgerTransaction>
+        transactions: List<LedgerTransaction>,
+        companySettings: CompanySettings = CompanySettings()
     ) {
+        val companyName = companySettings.effectiveCompanyName
         val csv = buildString {
-            appendLine("Creditor,Date,Type,Tea Name,Bags,Bag Size (kg),Loose (kg),Total Qty (kg),Rate (Rs/kg),Amount (Rs),Note")
+            appendLine("Company,Creditor,Date,Type,Tea Name,Bags,Bag Size (kg),Loose (kg),Total Qty (kg),Rate (Rs/kg),Amount (Rs),Note")
+            val companyClean = companyName.replace("\"", "\"\"")
+            val nameClean = summary.name.replace("\"", "\"\"")
             transactions.reversed().forEach { tx ->
                 val noteClean = tx.note.replace("\"", "\"\"")
                 val teaClean = tx.teaNameSnapshot.replace("\"", "\"\"")
-                val nameClean = summary.name.replace("\"", "\"\"")
                 appendLine(
-                    "\"$nameClean\",\"${formatTimestamp(tx.createdAt)}\",${tx.type},\"$teaClean\",${tx.bags},${tx.bagSizeKg},${tx.looseKg},${tx.quantityKg},${tx.ratePerKg},${tx.amount},\"$noteClean\""
+                    "\"$companyClean\",\"$nameClean\",\"${formatTimestamp(tx.createdAt)}\",${tx.type},\"$teaClean\",${tx.bags},${tx.bagSizeKg},${tx.looseKg},${tx.quantityKg},${tx.ratePerKg},${tx.amount},\"$noteClean\""
                 )
             }
             appendLine()
@@ -225,8 +354,9 @@ object LedgerExporter {
         }
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val safeCompany = companyName.replace(Regex("[^A-Za-z0-9]"), "_").ifBlank { "Company" }
         val safeName = summary.name.replace(Regex("[^A-Za-z0-9]"), "_").ifBlank { "creditor" }
-        val file = File(exportDir, "ChaiKhata_${safeName}.csv")
+        val file = File(exportDir, "${safeCompany}_${safeName}.csv")
         file.writeText(csv)
 
         shareFile(context, file, "text/csv", "Share Ledger CSV")

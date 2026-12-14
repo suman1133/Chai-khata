@@ -19,6 +19,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.AuthScreen
+import com.example.data.CompanySettings
+import com.example.data.CompanySettingsStore
 import com.example.data.TeaLedgerRepository
 import com.example.ui.TeaLedgerShell
 import com.example.ui.TeaLedgerViewModel
@@ -36,10 +38,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val initialTheme = AppThemeOption.fromName(prefs.getString(KEY_THEME, AppThemeOption.ZINC_STUDIO.name))
+        val initialTheme = AppThemeOption.fromName(prefs.getString(KEY_THEME, AppThemeOption.NORMAL.name))
+        val initialCompanySettings = CompanySettingsStore.load(this)
 
         setContent {
             var themeOption by remember { mutableStateOf(initialTheme) }
+            var companySettings by remember { mutableStateOf(initialCompanySettings) }
 
             SideEffect {
                 val barStyle = if (themeOption.isDark) {
@@ -62,6 +66,11 @@ class MainActivity : ComponentActivity() {
                     onSelectTheme = { chosen ->
                         themeOption = chosen
                         prefs.edit().putString(KEY_THEME, chosen.name).apply()
+                    },
+                    companySettings = companySettings,
+                    onUpdateCompanySettings = { updated ->
+                        companySettings = updated
+                        CompanySettingsStore.save(this@MainActivity, updated)
                     }
                 )
             }
@@ -72,7 +81,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ChaiKhataApp(
     themeOption: AppThemeOption,
-    onSelectTheme: (AppThemeOption) -> Unit
+    onSelectTheme: (AppThemeOption) -> Unit,
+    companySettings: CompanySettings,
+    onUpdateCompanySettings: (CompanySettings) -> Unit
 ) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
@@ -86,7 +97,10 @@ fun ChaiKhataApp(
 
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        AuthScreen(
+            companySettings = companySettings,
+            onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+        )
     } else {
         val uid = user.uid
         key(uid) {
@@ -110,6 +124,8 @@ fun ChaiKhataApp(
                 viewModel = viewModel,
                 themeOption = themeOption,
                 onSelectTheme = onSelectTheme,
+                companySettings = companySettings,
+                onUpdateCompanySettings = onUpdateCompanySettings,
                 onSignedOut = { currentUser = Firebase.auth.currentUser }
             )
         }

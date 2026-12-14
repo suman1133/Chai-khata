@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.CompanySettings
 import com.example.data.Creditor
 import com.example.data.CreditorSummary
 import com.example.data.LedgerTransaction
@@ -88,6 +89,7 @@ fun CreditorDetailScreen(
     breakdown: List<TeaBreakdown>,
     transactions: List<LedgerTransaction>,
     teaItems: List<TeaItem>,
+    companySettings: CompanySettings = CompanySettings(),
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onEditCreditor: (Creditor) -> Unit,
@@ -328,7 +330,7 @@ fun CreditorDetailScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    LedgerExporter.shareWhatsAppReminder(context, summary, breakdown)
+                                    LedgerExporter.shareWhatsAppReminder(context, summary, breakdown, companySettings)
                                 },
                                 shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -346,7 +348,13 @@ fun CreditorDetailScreen(
                             }
                             OutlinedButton(
                                 onClick = {
-                                    LedgerExporter.shareCreditorStatementPdf(context, summary, breakdown, transactions)
+                                    LedgerExporter.shareCreditorStatementPdf(
+                                        context,
+                                        summary,
+                                        breakdown,
+                                        transactions,
+                                        companySettings
+                                    )
                                 },
                                 shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -364,7 +372,7 @@ fun CreditorDetailScreen(
                             }
                             OutlinedButton(
                                 onClick = {
-                                    LedgerExporter.shareCreditorCsv(context, summary, transactions)
+                                    LedgerExporter.shareCreditorCsv(context, summary, transactions, companySettings)
                                 },
                                 shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.outlinedButtonColors(

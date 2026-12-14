@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -59,11 +60,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.CompanySettings
+import com.example.data.CompanySettingsStore
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.studioDotGrid
 
 @Composable
-fun AuthScreen(onAuthSuccess: () -> Unit) {
+fun AuthScreen(
+    companySettings: CompanySettings = CompanySettings(),
+    onAuthSuccess: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -140,20 +146,35 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
 
-            Image(
-                painter = painterResource(id = R.drawable.ic_chaikhata_logo_1797222224423),
-                contentDescription = stringResource(R.string.app_name),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(1.dp, outlineColor, RoundedCornerShape(20.dp))
-            )
+            val customLogo = remember(companySettings.logoPath) {
+                CompanySettingsStore.loadLogoBitmap(companySettings.logoPath)
+            }
+            if (customLogo != null) {
+                Image(
+                    bitmap = customLogo.asImageBitmap(),
+                    contentDescription = companySettings.effectiveCompanyName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.dp, outlineColor, RoundedCornerShape(20.dp))
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_chaikhata_logo_1797222224423),
+                    contentDescription = companySettings.effectiveCompanyName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.dp, outlineColor, RoundedCornerShape(20.dp))
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = stringResource(R.string.app_name),
+                text = companySettings.effectiveCompanyName,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )

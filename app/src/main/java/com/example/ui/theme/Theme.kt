@@ -20,13 +20,18 @@ enum class AppThemeOption(
     val subtitle: String,
     val isDark: Boolean
 ) {
-    ZINC_STUDIO("Zinc Studio", "21st.dev alabaster bento & obsidian ink", false),
-    OBSIDIAN_CARBON("Obsidian Carbon", "21st.dev deep carbon & emerald glow", true),
-    TEA_ESTATE("Tea Estate", "Warm parchment & forest green", false);
+    NORMAL("Normal", "Clean studio canvas & crisp ink", false),
+    DARK("Dark", "Deep obsidian carbon & emerald glow", true),
+    ADVANCE("Advance", "Rich tea estate & copper editorial", false);
 
     companion object {
         fun fromName(name: String?): AppThemeOption {
-            return entries.firstOrNull { it.name == name } ?: ZINC_STUDIO
+            return when (name) {
+                NORMAL.name, "ZINC_STUDIO" -> NORMAL
+                DARK.name, "OBSIDIAN_CARBON" -> DARK
+                ADVANCE.name, "TEA_ESTATE" -> ADVANCE
+                else -> NORMAL
+            }
         }
     }
 }
@@ -56,7 +61,7 @@ val LocalLedgerColors = staticCompositionLocalOf {
     )
 }
 
-private val ZincStudioColorScheme = lightColorScheme(
+private val NormalColorScheme = lightColorScheme(
     primary = ZincInk,
     onPrimary = ZincOnInk,
     primaryContainer = ZincSubtleSurface,
@@ -86,7 +91,7 @@ private val ZincStudioColorScheme = lightColorScheme(
     onErrorContainer = StudioRoseDue
 )
 
-private val ObsidianCarbonColorScheme = darkColorScheme(
+private val DarkColorScheme = darkColorScheme(
     primary = CarbonChalk,
     onPrimary = CarbonOnChalk,
     primaryContainer = CarbonChalkContainer,
@@ -116,7 +121,7 @@ private val ObsidianCarbonColorScheme = darkColorScheme(
     onErrorContainer = CarbonRoseDue
 )
 
-private val TeaEstateColorScheme = lightColorScheme(
+private val AdvanceColorScheme = lightColorScheme(
     primary = ForestTeaPrimary,
     onPrimary = ForestTeaOnPrimary,
     primaryContainer = ForestTeaContainer,
@@ -155,17 +160,17 @@ val ChaiKhataShapes = Shapes(
 
 @Composable
 fun ChaiKhataTheme(
-    themeOption: AppThemeOption = AppThemeOption.ZINC_STUDIO,
+    themeOption: AppThemeOption = AppThemeOption.NORMAL,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when (themeOption) {
-        AppThemeOption.ZINC_STUDIO -> ZincStudioColorScheme
-        AppThemeOption.OBSIDIAN_CARBON -> ObsidianCarbonColorScheme
-        AppThemeOption.TEA_ESTATE -> TeaEstateColorScheme
+        AppThemeOption.NORMAL -> NormalColorScheme
+        AppThemeOption.DARK -> DarkColorScheme
+        AppThemeOption.ADVANCE -> AdvanceColorScheme
     }
 
     val semanticColors = when (themeOption) {
-        AppThemeOption.ZINC_STUDIO -> LedgerSemanticColors(
+        AppThemeOption.NORMAL -> LedgerSemanticColors(
             due = StudioRoseDue,
             dueContainer = StudioRoseContainer,
             settled = StudioEmerald,
@@ -175,7 +180,7 @@ fun ChaiKhataTheme(
             accentContainer = StudioEmeraldContainer,
             gridDot = ZincInk.copy(alpha = 0.055f)
         )
-        AppThemeOption.OBSIDIAN_CARBON -> LedgerSemanticColors(
+        AppThemeOption.DARK -> LedgerSemanticColors(
             due = CarbonRoseDue,
             dueContainer = CarbonRoseContainer,
             settled = CarbonEmerald,
@@ -185,7 +190,7 @@ fun ChaiKhataTheme(
             accentContainer = CarbonEmeraldContainer,
             gridDot = CarbonChalk.copy(alpha = 0.06f)
         )
-        AppThemeOption.TEA_ESTATE -> LedgerSemanticColors(
+        AppThemeOption.ADVANCE -> LedgerSemanticColors(
             due = TerracottaDue,
             dueContainer = TerracottaDueContainer,
             settled = TeaSettledGreen,

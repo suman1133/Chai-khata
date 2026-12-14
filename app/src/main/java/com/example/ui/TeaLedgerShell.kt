@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.People
@@ -44,6 +45,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -65,16 +67,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.auth.signOutUser
+import com.example.data.CompanySettings
+import com.example.data.CompanySettingsStore
 import com.example.data.Creditor
 import com.example.data.TeaItem
 import com.example.data.UiState
@@ -95,6 +103,8 @@ fun TeaLedgerShell(
     viewModel: TeaLedgerViewModel,
     themeOption: AppThemeOption,
     onSelectTheme: (AppThemeOption) -> Unit,
+    companySettings: CompanySettings,
+    onUpdateCompanySettings: (CompanySettings) -> Unit,
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -117,6 +127,7 @@ fun TeaLedgerShell(
     var showAddTeaDialog by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showSettingsScreen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.snackbarMessage.collect { message ->
@@ -125,13 +136,26 @@ fun TeaLedgerShell(
     }
 
     val currentSummary = selectedCreditorSummary
-    if (selectedCreditorId != null && currentSummary != null) {
+    if (showSettingsScreen) {
+        SettingsScreen(
+            themeOption = themeOption,
+            onSelectTheme = onSelectTheme,
+            companySettings = companySettings,
+            onUpdateCompanySettings = onUpdateCompanySettings,
+            onSignOut = {
+                showSettingsScreen = false
+                signOutUser(credentialManager, scope, onSignOutComplete = onSignedOut)
+            },
+            onClose = { showSettingsScreen = false }
+        )
+    } else if (selectedCreditorId != null && currentSummary != null) {
         val currentTeaItems = (dashboardState as? UiState.Success)?.data?.teaItems.orEmpty()
         CreditorDetailScreen(
             summary = currentSummary,
             breakdown = selectedCreditorBreakdown,
             transactions = selectedCreditorTransactions,
             teaItems = currentTeaItems,
+            companySettings = companySettings,
             snackbarHostState = snackbarHostState,
             onBack = { viewModel.openCreditor(null) },
             onEditCreditor = { creditor -> editingCreditor = creditor },
@@ -155,14 +179,15 @@ fun TeaLedgerShell(
             val useRail = maxWidth >= 600.dp
 
             Scaffold(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     StudioHeaderBar(
                         selectedTab = selectedTab,
-                        themeOption = themeOption,
+                        companySettings = companySettings,
                         onOpenTheme = { showThemeDialog = true },
+                        onOpenSettings = { showSettingsScreen = true },
                         onOpenProfile = { showProfileDialog = true }
                     )
                 },
@@ -410,15 +435,19 @@ fun TeaLedgerShell(
 @Composable
 private fun StudioHeaderBar(
     selectedTab: Int,
-    themeOption: AppThemeOption,
+    companySettings: CompanySettings,
     onOpenTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
     val ledgerColors = LocalLedgerColors.current
+    val logoBitmap = remember(companySettings.logoPath) {
+        CompanySettingsStore.loadLogoBitmap(companySettings.logoPath)
+    }
     val sectionLabel = when (selectedTab) {
         0 -> stringResource(R.string.tab_creditors)
-        1 -> stringResource(R.string.tab_tea_stock)
-        else -> stringResource(R.string.tab_delivery_map)
+        1 -> "Stock"
+        else -> "Map"
     }
     val userInitial = Firebase.auth.currentUser?.displayName
         ?.trim()
@@ -440,20 +469,42 @@ private fun StudioHeaderBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(ledgerColors.accent)
-                )
+                if (logoBitmap != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Image(
+                            bitmap = logoBitmap.asImageBitmap(),
+                            contentDescription = companySettings.effectiveCompanyName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(ledgerColors.accent)
+                    )
+                }
+
                 Text(
-                    text = stringResource(R.string.app_name),
+                    text = companySettings.effectiveCompanyName,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(999.dp),
@@ -463,41 +514,36 @@ private fun StudioHeaderBar(
                         text = sectionLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Surface(
+                IconButton(
                     onClick = onOpenTheme,
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("theme_switcher_button")
+                    modifier = Modifier.testTag("theme_switcher_button")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Palette,
-                            contentDescription = "Change app theme",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = themeOption.displayName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Palette,
+                        contentDescription = "Change app theme",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("open_settings_button")
+                ) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Company & receipt settings",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
                 Surface(
@@ -505,7 +551,7 @@ private fun StudioHeaderBar(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(38.dp)
                         .minimumInteractiveComponentSize()
                         .testTag("account_profile_button")
                 ) {
@@ -609,7 +655,7 @@ private fun DockTabItem(
     modifier: Modifier = Modifier
 ) {
     val pillColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
         animationSpec = tween(180),
         label = "dock_pill_bg"
     )
@@ -657,15 +703,15 @@ private fun ThemePickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("21st.dev Theme Presets") },
+        title = { Text("Choose Theme") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppThemeOption.entries.forEach { option ->
                     val isSelected = option == currentTheme
                     val (bgSwatch, accentSwatch) = when (option) {
-                        AppThemeOption.ZINC_STUDIO -> ZincCanvas to ZincInk
-                        AppThemeOption.OBSIDIAN_CARBON -> CarbonCanvas to CarbonEmerald
-                        AppThemeOption.TEA_ESTATE -> TeaParchmentBg to ForestTeaPrimary
+                        AppThemeOption.NORMAL -> ZincCanvas to ZincInk
+                        AppThemeOption.DARK -> CarbonCanvas to CarbonEmerald
+                        AppThemeOption.ADVANCE -> TeaParchmentBg to ForestTeaPrimary
                     }
                     Surface(
                         shape = MaterialTheme.shapes.medium,
