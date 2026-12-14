@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.example.data.CompanySettings
 import com.example.data.CompanySettingsStore
@@ -71,7 +72,11 @@ object LedgerExporter {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, message)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Send Reminder via"))
+        try {
+            context.startActivity(Intent.createChooser(shareIntent, "Send Reminder via"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "No messaging app found to share reminder.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun normalizePhoneForWhatsApp(raw: String): String? {
@@ -378,7 +383,11 @@ object LedgerExporter {
             val webUri = Uri.parse(
                 "https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&query=${Uri.encode(label)}"
             )
-            context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No maps or browser app available.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -393,6 +402,10 @@ object LedgerExporter {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, title))
+        try {
+            context.startActivity(Intent.createChooser(intent, title))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "No compatible app found to open this file.", Toast.LENGTH_SHORT).show()
+        }
     }
 }

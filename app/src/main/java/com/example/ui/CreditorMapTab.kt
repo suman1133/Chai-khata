@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,22 +18,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.LocationOff
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +50,12 @@ import androidx.core.content.ContextCompat
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.CreditorSummary
+import com.example.ui.components.GenjutsuButton
+import com.example.ui.components.GenjutsuIconButton
+import com.example.ui.components.SlidingPillSegmentedControl
+import com.example.ui.components.SlidingSegmentOption
+import com.example.ui.components.StatusDotBadge
+import com.example.ui.components.TactileBentoCard
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.TabularAmountStyle
 import com.example.util.LedgerExporter
@@ -71,8 +73,14 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val DEFAULT_NEPAL_CENTER = LatLng(27.7172, 85.3240) // Kathmandu
+
+internal fun isMapsApiKeyConfigured(): Boolean {
+    val key = BuildConfig.MAPS_API_KEY.trim()
+    return key.isNotEmpty() && key != "MY_MAPS_API_KEY" && !key.startsWith("YOUR_")
+}
 
 @Composable
 fun CreditorMapTab(
@@ -82,6 +90,8 @@ fun CreditorMapTab(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ledgerColors = LocalLedgerColors.current
+    val mapsEnabled = remember { isMapsApiKeyConfigured() }
 
     var pendingOnly by remember { mutableStateOf(false) }
     var selectedCreditor by remember { mutableStateOf<CreditorSummary?>(null) }
@@ -97,6 +107,201 @@ fun CreditorMapTab(
         dashboard.creditors.filter { summary ->
             summary.creditor.hasLocation && (!pendingOnly || summary.balanceDue > 0.01)
         }
+    }
+
+    if (!mapsEnabled) {
+        // Safe fallback view when MAPS_API_KEY is not configured yet: prevents SDK auth failures
+        // while keeping pinned shop navigation & ledger access fully functional.
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Spacer(Modifier.height(12.dp))
+
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Surface(
+                            color = ledgerColors.accentContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Map,
+                                    contentDescription = null,
+                                    tint = ledgerColors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Live Map Tiles Waiting for API Key",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Add MAPS_API_KEY in AI Studio Secrets with Maps SDK for Android enabled to view interactive map tiles. Turn-by-turn navigation for pinned shops works right below.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                val totalPinnedCount = remember(dashboard.creditors) {
+                    dashboard.creditors.count { it.creditor.hasLocation }
+                }
+                val pendingPinnedCount = remember(dashboard.creditors) {
+                    dashboard.creditors.count { it.creditor.hasLocation && it.balanceDue > 0.01 }
+                }
+                SlidingPillSegmentedControl(
+                    options = listOf(
+                        SlidingSegmentOption("All Pinned ($totalPinnedCount)", "map_all_filter_chip"),
+                        SlidingSegmentOption("Pending Due ($pendingPinnedCount)", "map_pending_filter_chip")
+                    ),
+                    selectedIndex = if (pendingOnly) 1 else 0,
+                    onSelect = { pendingOnly = (it == 1) }
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                if (pinnedCreditors.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 96.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.LocationOff,
+                                    contentDescription = null,
+                                    tint = ledgerColors.accent
+                                )
+                                Column {
+                                    Text(stringResource(R.string.no_pinned_title), style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        stringResource(R.string.no_pinned_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 104.dp)
+                    ) {
+                        items(pinnedCreditors, key = { it.id }) { summary ->
+                            val hasDue = summary.balanceDue > 0.01
+                            TactileBentoCard(
+                                onClick = { onOpenCreditor(summary.id) },
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(summary.name, style = MaterialTheme.typography.titleMedium)
+                                            val pinDesc = summary.creditor.locationLabel?.takeIf { it.isNotBlank() }
+                                                ?: "${String.format(Locale.US, "%.4f", summary.creditor.latitude)}, ${String.format(Locale.US, "%.4f", summary.creditor.longitude)}"
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.LocationOn,
+                                                    contentDescription = null,
+                                                    tint = ledgerColors.accent,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = pinDesc,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        StatusDotBadge(
+                                            label = formatNepaliRupees(summary.balanceDue),
+                                            color = if (hasDue) ledgerColors.due else ledgerColors.settled,
+                                            containerColor = if (hasDue) ledgerColors.dueContainer else ledgerColors.settledContainer
+                                        )
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        GenjutsuButton(
+                                            onClick = { onOpenCreditor(summary.id) },
+                                            primary = false,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Ledger")
+                                        }
+                                        GenjutsuButton(
+                                            onClick = {
+                                                val lat = summary.creditor.latitude
+                                                val lng = summary.creditor.longitude
+                                                if (lat != null && lng != null) {
+                                                    LedgerExporter.launchGoogleMapsNavigation(context, lat, lng, summary.name)
+                                                }
+                                            },
+                                            primary = true,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.action_navigate))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
     }
 
     val initialCenter = remember(pinnedCreditors) {
@@ -170,33 +375,30 @@ fun CreditorMapTab(
         }
 
         // Top Filter & My Location Controls
+        val totalPinnedCount = remember(dashboard.creditors) {
+            dashboard.creditors.count { it.creditor.hasLocation }
+        }
+        val pendingPinnedCount = remember(dashboard.creditors) {
+            dashboard.creditors.count { it.creditor.hasLocation && it.balanceDue > 0.01 }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = pendingOnly,
-                onClick = { pendingOnly = !pendingOnly },
-                modifier = Modifier.testTag("map_pending_filter_chip"),
-                label = {
-                    Text(
-                        if (pendingOnly) "Pending due (${pinnedCreditors.size})"
-                        else "All pinned (${pinnedCreditors.size})"
-                    )
-                },
-                leadingIcon = if (pendingOnly) {
-                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                } else null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+            SlidingPillSegmentedControl(
+                options = listOf(
+                    SlidingSegmentOption("All ($totalPinnedCount)", "map_all_filter_chip"),
+                    SlidingSegmentOption("Pending ($pendingPinnedCount)", "map_pending_filter_chip")
+                ),
+                selectedIndex = if (pendingOnly) 1 else 0,
+                onSelect = { pendingOnly = (it == 1) },
+                modifier = Modifier.weight(1f)
             )
 
-            FilledTonalIconButton(
+            GenjutsuIconButton(
                 onClick = {
                     if (hasLocationPermission) {
                         try {
@@ -219,30 +421,10 @@ fun CreditorMapTab(
                         locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                     }
                 },
+                icon = Icons.Default.MyLocation,
+                contentDescription = "Center on my location",
                 modifier = Modifier.testTag("map_my_location_button")
-            ) {
-                Icon(Icons.Default.MyLocation, contentDescription = "Center on my location")
-            }
-        }
-
-        // API key setup hint if placeholder is still active
-        val apiKeyMissing = BuildConfig.MAPS_API_KEY.isBlank() || BuildConfig.MAPS_API_KEY == "MY_MAPS_API_KEY"
-        if (apiKeyMissing) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 68.dp, start = 16.dp, end = 16.dp)
-            ) {
-                Text(
-                    text = "Set MAPS_API_KEY in AI Studio Secrets to render live Google Maps tiles.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
+            )
         }
 
         // Empty state overlay when no pinned creditors exist
@@ -282,8 +464,7 @@ fun CreditorMapTab(
         // Selected Pin Bottom Card
         selectedCreditor?.let { summary ->
             val hasDue = summary.balanceDue > 0.01
-            val ledgerColors = LocalLedgerColors.current
-            Card(
+            TactileBentoCard(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .widthIn(max = 560.dp)
@@ -291,8 +472,7 @@ fun CreditorMapTab(
                     .padding(start = 16.dp, end = 16.dp, bottom = 92.dp)
                     .testTag("map_selected_creditor_card"),
                 shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -314,9 +494,11 @@ fun CreditorMapTab(
                                 )
                             }
                         }
-                        IconButton(onClick = { selectedCreditor = null }) {
-                            Icon(Icons.Default.Close, contentDescription = "Dismiss pin card")
-                        }
+                        GenjutsuIconButton(
+                            onClick = { selectedCreditor = null },
+                            icon = Icons.Default.Close,
+                            contentDescription = "Dismiss pin card"
+                        )
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -345,17 +527,18 @@ fun CreditorMapTab(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        FilledTonalButton(
+                        GenjutsuButton(
                             onClick = { onOpenCreditor(summary.id) },
+                            primary = false,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("map_view_ledger_button")
                         ) {
-                            Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("View Ledger")
                         }
-                        Button(
+                        GenjutsuButton(
                             onClick = {
                                 val lat = summary.creditor.latitude
                                 val lng = summary.creditor.longitude
@@ -363,6 +546,7 @@ fun CreditorMapTab(
                                     LedgerExporter.launchGoogleMapsNavigation(context, lat, lng, summary.name)
                                 }
                             },
+                            primary = true,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("map_navigate_button")

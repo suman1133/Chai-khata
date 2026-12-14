@@ -16,34 +16,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,13 +44,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.data.Creditor
 import com.example.data.TeaItem
+import com.example.ui.components.GenjutsuButton
+import com.example.ui.components.GenjutsuModalCard
+import com.example.ui.components.GenjutsuTextField
+import com.example.ui.components.SlidingPillSegmentedControl
+import com.example.ui.components.SlidingSegmentOption
+import com.example.ui.components.TactileBentoCard
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.TabularAmountStyle
 import com.example.util.formatCompactNumber
@@ -75,6 +75,7 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun AddOrEditCreditorDialog(
@@ -97,104 +98,19 @@ fun AddOrEditCreditorDialog(
     var locationLabel by remember(initial) { mutableStateOf(initial?.locationLabel ?: "") }
     var showMapPicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New Creditor" else "Edit Creditor") },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
+    GenjutsuModalCard(
+        title = if (initial == null) "New Creditor" else "Edit Creditor",
+        subtitle = "Track credit balance, WhatsApp contact & delivery pin",
+        onDismiss = onDismiss,
+        footer = {
+            GenjutsuButton(
+                onClick = onDismiss,
+                primary = false,
+                modifier = Modifier.weight(1f)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { if (it.length <= 80) name = it },
-                    label = { Text("Creditor / Shop Name *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("creditor_name_input")
-                )
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { if (it.length <= 24) phone = it },
-                    label = { Text("Phone (WhatsApp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("creditor_phone_input")
-                )
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { if (it.length <= 160) address = it },
-                    label = { Text("Market / Street Address") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("creditor_address_input")
-                )
-
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = if (latitude != null && longitude != null) {
-                                        locationLabel.ifBlank {
-                                            "Pinned (${String.format("%.4f", latitude)}, ${String.format("%.4f", longitude)})"
-                                        }
-                                    } else {
-                                        "No map pin set"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            if (latitude != null && longitude != null) {
-                                TextButton(onClick = {
-                                    latitude = null
-                                    longitude = null
-                                    locationLabel = ""
-                                }) {
-                                    Text("Clear", color = LocalLedgerColors.current.due)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        FilledTonalButton(
-                            onClick = { showMapPicker = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("pick_location_on_map_button")
-                        ) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (latitude != null) "Adjust Map Pin" else "Pick Location on Map")
-                        }
-                    }
-                }
+                Text("Cancel")
             }
-        },
-        confirmButton = {
-            Button(
+            GenjutsuButton(
                 onClick = {
                     onConfirm(
                         name.trim(),
@@ -206,15 +122,96 @@ fun AddOrEditCreditorDialog(
                     )
                 },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.testTag("save_creditor_button")
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("save_creditor_button")
             ) {
                 Text("Save")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    ) {
+        GenjutsuTextField(
+            value = name,
+            onValueChange = { if (it.length <= 80) name = it },
+            label = "Creditor / Shop Name *",
+            placeholder = "e.g. Himalayan Tea House",
+            inputTestTag = "creditor_name_input"
+        )
+        GenjutsuTextField(
+            value = phone,
+            onValueChange = { if (it.length <= 24) phone = it },
+            label = "Phone (WhatsApp)",
+            placeholder = "e.g. 9800000000",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            inputTestTag = "creditor_phone_input"
+        )
+        GenjutsuTextField(
+            value = address,
+            onValueChange = { if (it.length <= 160) address = it },
+            label = "Market / Street Address",
+            placeholder = "e.g. Asan Bazar, Kathmandu",
+            inputTestTag = "creditor_address_input"
+        )
+
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = LocalLedgerColors.current.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (latitude != null && longitude != null) {
+                                locationLabel.ifBlank {
+                                    "Pinned (${String.format(Locale.US, "%.4f", latitude)}, ${String.format(Locale.US, "%.4f", longitude)})"
+                                }
+                            } else {
+                                "No delivery pin set"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (latitude != null && longitude != null) {
+                        TextButton(onClick = {
+                            latitude = null
+                            longitude = null
+                            locationLabel = ""
+                        }) {
+                            Text("Clear", color = LocalLedgerColors.current.due)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                GenjutsuButton(
+                    onClick = { showMapPicker = true },
+                    primary = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pick_location_on_map_button")
+                ) {
+                    Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (latitude != null) "Adjust Map Pin" else "Pick Location on Map")
+                }
+            }
+        }
+    }
 
     if (showMapPicker) {
         MapPinPickerDialog(
@@ -243,6 +240,7 @@ fun MapPinPickerDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val mapsEnabled = remember { isMapsApiKeyConfigured() }
     val startLatLng = remember(initialLat, initialLng) {
         if (initialLat != null && initialLng != null) LatLng(initialLat, initialLng)
         else LatLng(27.7172, 85.3240)
@@ -252,6 +250,8 @@ fun MapPinPickerDialog(
             if (initialLat != null && initialLng != null) LatLng(initialLat, initialLng) else null
         )
     }
+    var latText by remember(initialLat) { mutableStateOf(initialLat?.toString() ?: "27.7172") }
+    var lngText by remember(initialLng) { mutableStateOf(initialLng?.toString() ?: "85.3240") }
     var label by remember(initialLabel) { mutableStateOf(initialLabel) }
 
     var hasLocationPermission by remember {
@@ -276,8 +276,12 @@ fun MapPinPickerDialog(
                         if (loc != null) {
                             val current = LatLng(loc.latitude, loc.longitude)
                             pickedLatLng = current
-                            scope.launch {
-                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(current, 16f))
+                            latText = String.format(Locale.US, "%.6f", current.latitude)
+                            lngText = String.format(Locale.US, "%.6f", current.longitude)
+                            if (mapsEnabled) {
+                                scope.launch {
+                                    cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(current, 16f))
+                                }
                             }
                         }
                     }
@@ -290,10 +294,10 @@ fun MapPinPickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Scaffold(
+        androidx.compose.material3.Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Tap Map to Pin Shop") },
+                    title = { Text(if (mapsEnabled) "Tap Map to Pin Shop" else "Pin Shop Coordinates") },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Close map picker")
@@ -302,91 +306,172 @@ fun MapPinPickerDialog(
                     actions = {
                         TextButton(
                             onClick = {
-                                val pin = pickedLatLng ?: cameraPositionState.position.target
-                                onConfirm(pin.latitude, pin.longitude, label)
+                                if (mapsEnabled) {
+                                    val pin = pickedLatLng ?: cameraPositionState.position.target
+                                    onConfirm(pin.latitude, pin.longitude, label)
+                                } else {
+                                    val parsedLat = latText.toDoubleOrNull() ?: startLatLng.latitude
+                                    val parsedLng = lngText.toDoubleOrNull() ?: startLatLng.longitude
+                                    onConfirm(parsedLat, parsedLng, label)
+                                }
                             },
                             modifier = Modifier.testTag("confirm_map_pin_button")
                         ) {
-                            Text("Confirm")
+                            Text("Confirm", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 )
             }
         ) { padding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                GoogleMap(
-                    modifier = Modifier.fillMaxSize(),
-                    cameraPositionState = cameraPositionState,
-                    properties = MapProperties(isMyLocationEnabled = hasLocationPermission),
-                    uiSettings = MapUiSettings(myLocationButtonEnabled = false),
-                    onMapClick = { latLng -> pickedLatLng = latLng }
+            if (!mapsEnabled) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    pickedLatLng?.let { pin ->
-                        Marker(
-                            state = MarkerState(position = pin),
-                            title = label.ifBlank { "Shop Pin" }
-                        )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.large,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "Use your device GPS or enter coordinates directly (add MAPS_API_KEY in AI Studio Secrets for live map tiles).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            GenjutsuButton(
+                                onClick = {
+                                    if (hasLocationPermission) {
+                                        try {
+                                            LocationServices.getFusedLocationProviderClient(context).lastLocation
+                                                .addOnSuccessListener { loc ->
+                                                    if (loc != null) {
+                                                        val current = LatLng(loc.latitude, loc.longitude)
+                                                        pickedLatLng = current
+                                                        latText = String.format(Locale.US, "%.6f", current.latitude)
+                                                        lngText = String.format(Locale.US, "%.6f", current.longitude)
+                                                    }
+                                                }
+                                        } catch (_: SecurityException) {
+                                        }
+                                    } else {
+                                        locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                    }
+                                },
+                                primary = false,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Use My Current GPS Location")
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GenjutsuTextField(
+                                    value = latText,
+                                    onValueChange = { latText = it },
+                                    label = "Latitude",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                GenjutsuTextField(
+                                    value = lngText,
+                                    onValueChange = { lngText = it },
+                                    label = "Longitude",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            GenjutsuTextField(
+                                value = label,
+                                onValueChange = { if (it.length <= 160) label = it },
+                                label = "Landmark / Pin Label (optional)",
+                                placeholder = "e.g. Near Chowk Gate"
+                            )
+                        }
                     }
                 }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                ) {
+                    GoogleMap(
+                        modifier = Modifier.fillMaxSize(),
+                        cameraPositionState = cameraPositionState,
+                        properties = MapProperties(isMyLocationEnabled = hasLocationPermission),
+                        uiSettings = MapUiSettings(myLocationButtonEnabled = false),
+                        onMapClick = { latLng -> pickedLatLng = latLng }
+                    ) {
+                        pickedLatLng?.let { pin ->
+                            Marker(
+                                state = MarkerState(position = pin),
+                                title = label.ifBlank { "Shop Pin" }
+                            )
+                        }
+                    }
 
-                FilledTonalIconButton(
-                    onClick = {
-                        if (hasLocationPermission) {
-                            try {
-                                LocationServices.getFusedLocationProviderClient(context).lastLocation
-                                    .addOnSuccessListener { loc ->
-                                        if (loc != null) {
-                                            val current = LatLng(loc.latitude, loc.longitude)
-                                            pickedLatLng = current
-                                            scope.launch {
-                                                cameraPositionState.animate(
-                                                    CameraUpdateFactory.newLatLngZoom(current, 16f)
-                                                )
+                    FilledTonalIconButton(
+                        onClick = {
+                            if (hasLocationPermission) {
+                                try {
+                                    LocationServices.getFusedLocationProviderClient(context).lastLocation
+                                        .addOnSuccessListener { loc ->
+                                            if (loc != null) {
+                                                val current = LatLng(loc.latitude, loc.longitude)
+                                                pickedLatLng = current
+                                                scope.launch {
+                                                    cameraPositionState.animate(
+                                                        CameraUpdateFactory.newLatLngZoom(current, 16f)
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                            } catch (_: SecurityException) {
+                                } catch (_: SecurityException) {
+                                }
+                            } else {
+                                locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                             }
-                        } else {
-                            locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(16.dp)
-                ) {
-                    Icon(Icons.Default.MyLocation, contentDescription = "Use my current location")
-                }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(16.dp)
+                    ) {
+                        Icon(Icons.Default.MyLocation, contentDescription = "Use my current location")
+                    }
 
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = pickedLatLng?.let {
-                                "Pinned: ${String.format("%.5f", it.latitude)}, ${String.format("%.5f", it.longitude)}"
-                            } ?: "Tap anywhere on the map or use My Location",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = label,
-                            onValueChange = { if (it.length <= 160) label = it },
-                            label = { Text("Landmark / Pin Label (optional)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        shape = MaterialTheme.shapes.large,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = pickedLatLng?.let {
+                                    "Pinned: ${String.format(Locale.US, "%.5f", it.latitude)}, ${String.format(Locale.US, "%.5f", it.longitude)}"
+                                } ?: "Tap anywhere on the map or use My Location",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = LocalLedgerColors.current.accent
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            GenjutsuTextField(
+                                value = label,
+                                onValueChange = { if (it.length <= 160) label = it },
+                                label = "Landmark / Pin Label (optional)",
+                                placeholder = "e.g. Near Chowk Gate"
+                            )
+                        }
                     }
                 }
             }
@@ -416,60 +501,19 @@ fun AddOrEditTeaDialog(
     val rate = rateText.toDoubleOrNull() ?: 0.0
     val bagSize = bagSizeText.toDoubleOrNull() ?: 25.0
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add Tea Variety" else "Edit Tea Variety") },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
+    GenjutsuModalCard(
+        title = if (initial == null) "Add Tea Variety" else "Edit Tea Variety",
+        subtitle = "Warehouse grade, default rate & sack weight",
+        onDismiss = onDismiss,
+        footer = {
+            GenjutsuButton(
+                onClick = onDismiss,
+                primary = false,
+                modifier = Modifier.weight(1f)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { if (it.length <= 80) name = it },
-                    label = { Text("Tea Name (e.g., Ilam Orthodox) *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("tea_name_input")
-                )
-                OutlinedTextField(
-                    value = grade,
-                    onValueChange = { if (it.length <= 40) grade = it },
-                    label = { Text("Grade / Type (e.g., CTC, Orthodox)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = stockText,
-                    onValueChange = { stockText = it },
-                    label = { Text("Stock Available (kg)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = rateText,
-                        onValueChange = { rateText = it },
-                        label = { Text("Rate (Rs./kg)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = bagSizeText,
-                        onValueChange = { bagSizeText = it },
-                        label = { Text("Default Bag (kg)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Text("Cancel")
             }
-        },
-        confirmButton = {
-            Button(
+            GenjutsuButton(
                 onClick = {
                     onConfirm(
                         name.trim(),
@@ -480,15 +524,53 @@ fun AddOrEditTeaDialog(
                     )
                 },
                 enabled = name.isNotBlank() && bagSize > 0.0,
-                modifier = Modifier.testTag("save_tea_button")
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("save_tea_button")
             ) {
-                Text(if (initial == null) "Add" else "Save")
+                Text(if (initial == null) "Add Tea" else "Save")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    ) {
+        GenjutsuTextField(
+            value = name,
+            onValueChange = { if (it.length <= 80) name = it },
+            label = "Tea Name *",
+            placeholder = "e.g. Ilam Orthodox",
+            inputTestTag = "tea_name_input"
+        )
+        GenjutsuTextField(
+            value = grade,
+            onValueChange = { if (it.length <= 40) grade = it },
+            label = "Grade / Type",
+            placeholder = "CTC, Orthodox, Green..."
+        )
+        GenjutsuTextField(
+            value = stockText,
+            onValueChange = { stockText = it },
+            label = "Stock Available (kg)",
+            placeholder = "0",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GenjutsuTextField(
+                value = rateText,
+                onValueChange = { rateText = it },
+                label = "Rate (Rs./kg)",
+                placeholder = "850",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            GenjutsuTextField(
+                value = bagSizeText,
+                onValueChange = { bagSizeText = it },
+                label = "Bag Size (kg)",
+                placeholder = "25",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 }
 
 @Composable
@@ -506,62 +588,74 @@ fun RestockTeaDialog(
     val looseKg = looseKgText.toDoubleOrNull() ?: 0.0
     val totalAddedKg = (bags.coerceAtLeast(0.0) * bagSize.coerceAtLeast(0.0)) + looseKg.coerceAtLeast(0.0)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Restock ${tea.name}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Current stock: ${formatKg(tea.stockKg)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = bagsText,
-                        onValueChange = { bagsText = it },
-                        label = { Text("Bags / Sacks") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = bagSizeText,
-                        onValueChange = { bagSizeText = it },
-                        label = { Text("Kg / Bag") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                OutlinedTextField(
-                    value = looseKgText,
-                    onValueChange = { looseKgText = it },
-                    label = { Text("Loose Quantity (kg)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    text = "Adding: ${formatKg(totalAddedKg)}",
-                    style = TabularAmountStyle,
-                    color = MaterialTheme.colorScheme.primary
-                )
+    GenjutsuModalCard(
+        title = "Restock ${tea.name}",
+        subtitle = "Current warehouse stock: ${formatKg(tea.stockKg)}",
+        onDismiss = onDismiss,
+        footer = {
+            GenjutsuButton(
+                onClick = onDismiss,
+                primary = false,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Cancel")
             }
-        },
-        confirmButton = {
-            Button(
+            GenjutsuButton(
                 onClick = { onConfirm(totalAddedKg) },
                 enabled = totalAddedKg > 0.0,
-                modifier = Modifier.testTag("confirm_restock_button")
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("confirm_restock_button")
             ) {
                 Text("Add Stock")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GenjutsuTextField(
+                value = bagsText,
+                onValueChange = { bagsText = it },
+                label = "Bags / Sacks",
+                placeholder = "0",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            GenjutsuTextField(
+                value = bagSizeText,
+                onValueChange = { bagSizeText = it },
+                label = "Kg / Bag",
+                placeholder = "25",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        GenjutsuTextField(
+            value = looseKgText,
+            onValueChange = { looseKgText = it },
+            label = "Loose Quantity (kg)",
+            placeholder = "0",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+        Surface(
+            color = LocalLedgerColors.current.settledContainer,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, LocalLedgerColors.current.settled.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Adding to stock", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = formatKg(totalAddedKg),
+                    style = TabularAmountStyle.copy(fontSize = 15.sp),
+                    color = LocalLedgerColors.current.settled
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -593,136 +687,170 @@ fun AssignTeaDialog(
     val totalReceivable = if (rate >= 0.0) totalKg * rate else 0.0
     val available = selectedTea?.stockKg ?: 0.0
     val exceedsStock = selectedTea != null && totalKg > available + 1e-6
+    val ledgerColors = LocalLedgerColors.current
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Assign Tea Inventory") },
-        text = {
-            if (teaItems.isEmpty()) {
-                Text("Add at least one tea variety in the Tea Stock tab first.")
-            } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                ) {
-                    Box {
-                        OutlinedButton(
-                            onClick = { dropdownExpanded = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("select_tea_dropdown")
-                        ) {
-                            Text(
-                                text = selectedTea?.let { "${it.name} (${formatKg(it.stockKg)} avail)" }
-                                    ?: "Select Tea",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = dropdownExpanded,
-                            onDismissRequest = { dropdownExpanded = false }
-                        ) {
-                            teaItems.forEach { tea ->
-                                DropdownMenuItem(
-                                    text = { Text("${tea.name} — ${formatKg(tea.stockKg)} left") },
-                                    onClick = {
-                                        selectedTea = tea
-                                        bagSizeText = formatCompactNumber(tea.defaultBagSizeKg)
-                                        rateText = if (tea.defaultRatePerKg > 0) formatCompactNumber(tea.defaultRatePerKg) else ""
-                                        dropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = bagsText,
-                            onValueChange = { bagsText = it },
-                            label = { Text("Bags / Sacks") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("assign_bags_input")
-                        )
-                        OutlinedTextField(
-                            value = bagSizeText,
-                            onValueChange = { bagSizeText = it },
-                            label = { Text("Kg / Bag") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = looseKgText,
-                        onValueChange = { looseKgText = it },
-                        label = { Text("Loose Quantity (kg)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("assign_loose_kg_input")
-                    )
-
-                    OutlinedTextField(
-                        value = rateText,
-                        onValueChange = { rateText = it },
-                        label = { Text("Rate per kg (Rs.) *") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("assign_rate_input")
-                    )
-
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { if (it.length <= 200) note = it },
-                        label = { Text("Note / Bill No. (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    val dueColor = LocalLedgerColors.current.due
-                    Text(
-                        text = "Total: ${formatKg(totalKg)}  •  ${formatNepaliRupees(totalReceivable)}",
-                        style = TabularAmountStyle,
-                        color = if (exceedsStock) dueColor else MaterialTheme.colorScheme.primary
-                    )
-
-                    if (exceedsStock) {
-                        Text(
-                            text = "Exceeds available stock (${formatKg(available)}).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = dueColor
-                        )
-                    }
-                }
+    GenjutsuModalCard(
+        title = "Assign Tea Inventory",
+        subtitle = "Stock deducts automatically on save",
+        onDismiss = onDismiss,
+        footer = {
+            GenjutsuButton(
+                onClick = onDismiss,
+                primary = false,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Cancel")
             }
-        },
-        confirmButton = {
             val tea = selectedTea
-            Button(
+            GenjutsuButton(
                 onClick = {
                     if (tea != null) {
                         onConfirm(tea, bags, bagSize, looseKg, rate, note.trim())
                     }
                 },
                 enabled = tea != null && totalKg > 0.0 && rate >= 0.0 && !exceedsStock,
-                modifier = Modifier.testTag("confirm_assign_tea_button")
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("confirm_assign_tea_button")
             ) {
                 Text("Assign")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    ) {
+        if (teaItems.isEmpty()) {
+            Text(
+                text = "Add at least one tea variety in the Stock tab first.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Box {
+                TactileBentoCard(
+                    onClick = { dropdownExpanded = true },
+                    shape = MaterialTheme.shapes.medium,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("select_tea_dropdown")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "TEA VARIETY",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = selectedTea?.let { "${it.name} (${formatKg(it.stockKg)} avail)" } ?: "Select Tea",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                    }
+                }
+                DropdownMenu(
+                    expanded = dropdownExpanded,
+                    onDismissRequest = { dropdownExpanded = false }
+                ) {
+                    teaItems.forEach { tea ->
+                        DropdownMenuItem(
+                            text = { Text("${tea.name} — ${formatKg(tea.stockKg)} left") },
+                            onClick = {
+                                selectedTea = tea
+                                bagSizeText = formatCompactNumber(tea.defaultBagSizeKg)
+                                rateText = if (tea.defaultRatePerKg > 0) formatCompactNumber(tea.defaultRatePerKg) else ""
+                                dropdownExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GenjutsuTextField(
+                    value = bagsText,
+                    onValueChange = { bagsText = it },
+                    label = "Bags / Sacks",
+                    placeholder = "0",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    inputTestTag = "assign_bags_input",
+                    modifier = Modifier.weight(1f)
+                )
+                GenjutsuTextField(
+                    value = bagSizeText,
+                    onValueChange = { bagSizeText = it },
+                    label = "Kg / Bag",
+                    placeholder = "25",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            GenjutsuTextField(
+                value = looseKgText,
+                onValueChange = { looseKgText = it },
+                label = "Loose Quantity (kg)",
+                placeholder = "0",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                inputTestTag = "assign_loose_kg_input"
+            )
+
+            GenjutsuTextField(
+                value = rateText,
+                onValueChange = { rateText = it },
+                label = "Rate per kg (Rs.) *",
+                placeholder = "850",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                inputTestTag = "assign_rate_input"
+            )
+
+            GenjutsuTextField(
+                value = note,
+                onValueChange = { if (it.length <= 200) note = it },
+                label = "Note / Bill No. (optional)",
+                placeholder = "e.g. Bill #104"
+            )
+
+            Surface(
+                color = if (exceedsStock) ledgerColors.dueContainer else ledgerColors.settledContainer,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(
+                    1.dp,
+                    if (exceedsStock) ledgerColors.due.copy(alpha = 0.25f) else ledgerColors.settled.copy(alpha = 0.25f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(formatKg(totalKg), style = TabularAmountStyle.copy(fontSize = 14.sp))
+                        Text(
+                            text = formatNepaliRupees(totalReceivable),
+                            style = TabularAmountStyle.copy(fontSize = 15.sp),
+                            color = if (exceedsStock) ledgerColors.due else ledgerColors.settled
+                        )
+                    }
+                    if (exceedsStock) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Exceeds available stock (${formatKg(available)}).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ledgerColors.due
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -732,72 +860,82 @@ fun RecordPaymentDialog(
     onConfirm: (Double, String) -> Unit
 ) {
     var amountText by remember { mutableStateOf("") }
-    var selectedMode by remember { mutableStateOf("Cash") }
+    val modes = remember { listOf("Cash", "eSewa", "Khalti", "Bank") }
+    var selectedModeIndex by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
-    val modes = listOf("Cash", "eSewa", "Khalti", "Bank")
 
     val amount = amountText.toDoubleOrNull() ?: 0.0
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Receive Payment") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (suggestedAmount > 0.01) {
-                    TextButton(
-                        onClick = { amountText = formatCompactNumber(suggestedAmount) },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                    ) {
-                        Text("Fill full balance (${formatNepaliRupees(suggestedAmount)})")
-                    }
-                }
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Amount Received (Rs.) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("payment_amount_input")
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    modes.forEach { mode ->
-                        FilterChip(
-                            selected = selectedMode == mode,
-                            onClick = { selectedMode = mode },
-                            label = { Text(mode) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { if (it.length <= 160) note = it },
-                    label = { Text("Reference / Note (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    GenjutsuModalCard(
+        title = "Receive Payment",
+        subtitle = "Credit payment toward outstanding balance",
+        onDismiss = onDismiss,
+        footer = {
+            GenjutsuButton(
+                onClick = onDismiss,
+                primary = false,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Cancel")
             }
-        },
-        confirmButton = {
-            Button(
+            GenjutsuButton(
                 onClick = {
-                    val combinedNote = listOf(selectedMode, note.trim())
+                    val combinedNote = listOf(modes[selectedModeIndex], note.trim())
                         .filter { it.isNotBlank() }
                         .joinToString(" • ")
                     onConfirm(amount, combinedNote)
                 },
                 enabled = amount > 0.0,
-                modifier = Modifier.testTag("confirm_payment_button")
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("confirm_payment_button")
             ) {
                 Text("Save")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    ) {
+        if (suggestedAmount > 0.01) {
+            GenjutsuButton(
+                onClick = { amountText = formatCompactNumber(suggestedAmount) },
+                primary = false,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Fill full balance (${formatNepaliRupees(suggestedAmount)})")
+            }
+        }
+
+        GenjutsuTextField(
+            value = amountText,
+            onValueChange = { amountText = it },
+            label = "Amount Received (Rs.) *",
+            placeholder = "0",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            inputTestTag = "payment_amount_input"
+        )
+
+        Column {
+            Text(
+                text = "PAYMENT METHOD",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    letterSpacing = 0.7.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)
+            )
+            SlidingPillSegmentedControl(
+                options = modes.map { SlidingSegmentOption(it) },
+                selectedIndex = selectedModeIndex,
+                onSelect = { selectedModeIndex = it }
+            )
+        }
+
+        GenjutsuTextField(
+            value = note,
+            onValueChange = { if (it.length <= 160) note = it },
+            label = "Reference / Note (optional)",
+            placeholder = "e.g. Receipt #22"
+        )
+    }
 }

@@ -33,21 +33,15 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableView
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -63,8 +57,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import com.example.R
 import com.example.data.CompanySettings
 import com.example.data.Creditor
@@ -73,6 +69,12 @@ import com.example.data.LedgerTransaction
 import com.example.data.TeaBreakdown
 import com.example.data.TeaItem
 import com.example.data.TransactionType
+import com.example.ui.components.AnimatedNumericText
+import com.example.ui.components.GenjutsuButton
+import com.example.ui.components.GenjutsuIconButton
+import com.example.ui.components.GenjutsuModalCard
+import com.example.ui.components.StatusDotBadge
+import com.example.ui.components.TactileBentoCard
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.TabularAmountStyle
 import com.example.ui.theme.studioDotGrid
@@ -130,37 +132,45 @@ fun CreditorDetailScreen(
                             )
                         },
                         navigationIcon = {
-                            IconButton(
+                            GenjutsuIconButton(
                                 onClick = onBack,
-                                modifier = Modifier.testTag("detail_back_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                            }
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .testTag("detail_back_button")
+                            )
                         },
                         actions = {
-                            if (summary.creditor.hasLocation) {
-                                IconButton(
-                                    onClick = {
-                                        val lat = summary.creditor.latitude!!
-                                        val lng = summary.creditor.longitude!!
-                                        LedgerExporter.launchGoogleMapsNavigation(context, lat, lng, summary.name)
-                                    },
-                                    modifier = Modifier.testTag("detail_navigate_button")
-                                ) {
-                                    Icon(Icons.Default.Directions, contentDescription = "Navigate to creditor")
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(end = 10.dp)
+                            ) {
+                                if (summary.creditor.hasLocation) {
+                                    GenjutsuIconButton(
+                                        onClick = {
+                                            val lat = summary.creditor.latitude!!
+                                            val lng = summary.creditor.longitude!!
+                                            LedgerExporter.launchGoogleMapsNavigation(context, lat, lng, summary.name)
+                                        },
+                                        icon = Icons.Default.Directions,
+                                        contentDescription = "Navigate to creditor",
+                                        modifier = Modifier.testTag("detail_navigate_button")
+                                    )
                                 }
-                            }
-                            IconButton(
-                                onClick = { onEditCreditor(summary.creditor) },
-                                modifier = Modifier.testTag("detail_edit_creditor_button")
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit creditor")
-                            }
-                            IconButton(
-                                onClick = { showDeleteCreditorConfirm = true },
-                                modifier = Modifier.testTag("detail_delete_creditor_button")
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete creditor")
+                                GenjutsuIconButton(
+                                    onClick = { onEditCreditor(summary.creditor) },
+                                    icon = Icons.Default.Edit,
+                                    contentDescription = "Edit creditor",
+                                    modifier = Modifier.testTag("detail_edit_creditor_button")
+                                )
+                                GenjutsuIconButton(
+                                    onClick = { showDeleteCreditorConfirm = true },
+                                    icon = Icons.Default.Delete,
+                                    contentDescription = "Delete creditor",
+                                    contentColor = ledgerColors.due,
+                                    modifier = Modifier.testTag("detail_delete_creditor_button")
+                                )
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -185,13 +195,13 @@ fun CreditorDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp)
                 ) {
-                    // 21st.dev Editorial Ledger Bento Card
+                    // High-Contrast Inverted Ink Ledger Statement Card
                     item {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.large,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            color = MaterialTheme.colorScheme.surface
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            color = MaterialTheme.colorScheme.primary
                         ) {
                             Column(modifier = Modifier.padding(18.dp)) {
                                 val meta = listOfNotNull(
@@ -202,7 +212,7 @@ fun CreditorDetailScreen(
                                     Text(
                                         text = meta,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
                                     )
                                     Spacer(Modifier.height(4.dp))
                                 }
@@ -214,14 +224,14 @@ fun CreditorDetailScreen(
                                         Icon(
                                             Icons.Default.LocationOn,
                                             contentDescription = null,
-                                            tint = ledgerColors.accent,
+                                            tint = ledgerColors.settled,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = summary.creditor.locationLabel?.takeIf { it.isNotBlank() }
-                                                ?: "Shop pinned (${String.format("%.4f", summary.creditor.latitude)}, ${String.format("%.4f", summary.creditor.longitude)})",
+                                                ?: "Shop pinned (${String.format(Locale.US, "%.4f", summary.creditor.latitude)}, ${String.format(Locale.US, "%.4f", summary.creditor.longitude)})",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = ledgerColors.accent
+                                            color = ledgerColors.settled
                                         )
                                     }
                                     Spacer(Modifier.height(10.dp))
@@ -235,34 +245,29 @@ fun CreditorDetailScreen(
                                     Text(
                                         text = "MONEY TO BE RECEIVED",
                                         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
                                     )
-                                    Surface(
-                                        color = if (hasDue) ledgerColors.dueContainer else ledgerColors.settledContainer,
-                                        shape = MaterialTheme.shapes.small
-                                    ) {
-                                        Text(
-                                            text = if (hasDue) "Pending" else "Settled",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (hasDue) ledgerColors.due else ledgerColors.settled,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
+                                    StatusDotBadge(
+                                        label = if (hasDue) "Pending" else "Settled",
+                                        color = if (hasDue) ledgerColors.due else ledgerColors.settled,
+                                        containerColor = if (hasDue) ledgerColors.dueContainer else ledgerColors.settledContainer
+                                    )
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = formatNepaliRupees(summary.balanceDue),
+                                AnimatedNumericText(
+                                    targetValue = summary.balanceDue,
+                                    formatter = ::formatNepaliRupees,
                                     style = TabularAmountStyle.copy(fontSize = 28.sp),
-                                    color = if (hasDue) ledgerColors.due else ledgerColors.settled
+                                    color = MaterialTheme.colorScheme.onPrimary
                                 )
 
                                 Spacer(Modifier.height(14.dp))
 
-                                // 3-Cell Hairline Bento Stat Strip
+                                // 3-Cell Inner Bento Stat Strip
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.1f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -271,48 +276,52 @@ fun CreditorDetailScreen(
                                             .padding(horizontal = 12.dp, vertical = 12.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        StatColumn(label = "TEA ASSIGNED", value = formatKg(summary.totalAssignedKg))
-                                        StatColumn(label = "TOTAL BILLED", value = formatNepaliRupees(summary.totalBilledAmount))
-                                        StatColumn(label = "RECEIVED", value = formatNepaliRupees(summary.totalPaidAmount))
+                                        StatColumn(
+                                            label = "TEA ASSIGNED",
+                                            value = formatKg(summary.totalAssignedKg),
+                                            labelColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                                            valueColor = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                        StatColumn(
+                                            label = "TOTAL BILLED",
+                                            value = formatNepaliRupees(summary.totalBilledAmount),
+                                            labelColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                                            valueColor = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                        StatColumn(
+                                            label = "RECEIVED",
+                                            value = formatNepaliRupees(summary.totalPaidAmount),
+                                            labelColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                                            valueColor = ledgerColors.settled
+                                        )
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Primary Actions: Assign Tea & Receive Cash
+                    // Primary Actions: Assign Tea & Receive Cash with Genjutsu keycap physics
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
+                            GenjutsuButton(
                                 onClick = { showAssignDialog = true },
-                                shape = MaterialTheme.shapes.medium,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
+                                primary = true,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
                                     .testTag("assign_tea_button")
                             ) {
                                 Icon(Icons.Default.LocalCafe, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.action_assign_tea))
                             }
-                            OutlinedButton(
+                            GenjutsuButton(
                                 onClick = { showPaymentDialog = true },
-                                shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
+                                primary = false,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
                                     .testTag("receive_cash_button")
                             ) {
                                 Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -328,25 +337,26 @@ fun CreditorDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedButton(
+                            GenjutsuButton(
                                 onClick = {
                                     LedgerExporter.shareWhatsAppReminder(context, summary, breakdown, companySettings)
                                 },
-                                shape = MaterialTheme.shapes.medium,
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
+                                primary = false,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("share_whatsapp_button"),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    .testTag("share_whatsapp_button")
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.action_whatsapp), maxLines = 1)
+                                Text(
+                                    stringResource(R.string.action_whatsapp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            OutlinedButton(
+                            GenjutsuButton(
                                 onClick = {
                                     LedgerExporter.shareCreditorStatementPdf(
                                         context,
@@ -356,37 +366,39 @@ fun CreditorDetailScreen(
                                         companySettings
                                     )
                                 },
-                                shape = MaterialTheme.shapes.medium,
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
+                                primary = false,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("export_pdf_button"),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    .testTag("export_pdf_button")
                             ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.action_pdf), maxLines = 1)
+                                Text(
+                                    stringResource(R.string.action_pdf),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            OutlinedButton(
+                            GenjutsuButton(
                                 onClick = {
                                     LedgerExporter.shareCreditorCsv(context, summary, transactions, companySettings)
                                 },
-                                shape = MaterialTheme.shapes.medium,
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
+                                primary = false,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("export_csv_button"),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    .testTag("export_csv_button")
                             ) {
-                                Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.action_csv), maxLines = 1)
+                                Text(
+                                    stringResource(R.string.action_csv),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -394,11 +406,9 @@ fun CreditorDetailScreen(
                     // Assigned Tea Breakdown Card
                     if (breakdown.isNotEmpty()) {
                         item {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
+                            TactileBentoCard(
                                 shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                color = MaterialTheme.colorScheme.surface
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Text(
@@ -468,7 +478,8 @@ fun CreditorDetailScreen(
                         items(transactions, key = { it.id }) { tx ->
                             TransactionRowCard(
                                 tx = tx,
-                                onDeleteClick = { txPendingDelete = tx }
+                                onDeleteClick = { txPendingDelete = tx },
+                                modifier = Modifier.animateItem()
                             )
                         }
                     }
@@ -500,76 +511,101 @@ fun CreditorDetailScreen(
     }
 
     if (showDeleteCreditorConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteCreditorConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Delete ${summary.name}?") },
-            text = { Text("This removes the creditor and all of their ledger entries.") },
-            confirmButton = {
-                TextButton(
+        GenjutsuModalCard(
+            title = "Delete ${summary.name}?",
+            subtitle = "This action cannot be undone",
+            onDismiss = { showDeleteCreditorConfirm = false },
+            scrollable = false,
+            footer = {
+                GenjutsuButton(
+                    onClick = { showDeleteCreditorConfirm = false },
+                    primary = false,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Cancel")
+                }
+                GenjutsuButton(
                     onClick = {
                         showDeleteCreditorConfirm = false
                         onDeleteCreditor(summary.id)
-                    }
+                    },
+                    containerColor = ledgerColors.due,
+                    contentColor = Color.White,
+                    borderColor = ledgerColors.due,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("Delete", color = ledgerColors.due)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteCreditorConfirm = false }) {
-                    Text("Cancel")
+                    Text("Delete")
                 }
             }
-        )
+        ) {
+            Text(
+                text = "This permanently removes the creditor and all of their ledger entries.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
     txPendingDelete?.let { tx ->
         val isAssign = tx.transactionType == TransactionType.ASSIGN_TEA
-        AlertDialog(
-            onDismissRequest = { txPendingDelete = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Delete Ledger Entry?") },
-            text = {
-                Text(
-                    if (isAssign) {
-                        "Deleting this entry will restore ${formatKg(tx.quantityKg)} of ${tx.teaNameSnapshot} back to your warehouse stock."
-                    } else {
-                        "Remove this ${formatNepaliRupees(tx.amount)} payment record?"
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
+        GenjutsuModalCard(
+            title = "Delete Ledger Entry?",
+            subtitle = if (isAssign) "Warehouse stock will be restored" else "Payment record removal",
+            onDismiss = { txPendingDelete = null },
+            scrollable = false,
+            footer = {
+                GenjutsuButton(
+                    onClick = { txPendingDelete = null },
+                    primary = false,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Cancel")
+                }
+                GenjutsuButton(
                     onClick = {
                         onDeleteTransaction(tx)
                         txPendingDelete = null
-                    }
+                    },
+                    containerColor = ledgerColors.due,
+                    contentColor = Color.White,
+                    borderColor = ledgerColors.due,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("Delete", color = ledgerColors.due)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { txPendingDelete = null }) {
-                    Text("Cancel")
+                    Text("Delete")
                 }
             }
-        )
+        ) {
+            Text(
+                text = if (isAssign) {
+                    "Deleting this entry will restore ${formatKg(tx.quantityKg)} of ${tx.teaNameSnapshot} back to your warehouse stock."
+                } else {
+                    "Remove this ${formatNepaliRupees(tx.amount)} payment record?"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
 @Composable
-private fun StatColumn(label: String, value: String) {
+private fun StatColumn(
+    label: String,
+    value: String,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
     Column {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.6.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = labelColor
         )
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
             style = TabularAmountStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface
+            color = valueColor
         )
     }
 }
@@ -577,17 +613,16 @@ private fun StatColumn(label: String, value: String) {
 @Composable
 private fun TransactionRowCard(
     tx: LedgerTransaction,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isAssign = tx.transactionType == TransactionType.ASSIGN_TEA
     val ledgerColors = LocalLedgerColors.current
-    Surface(
-        modifier = Modifier
+    TactileBentoCard(
+        modifier = modifier
             .fillMaxWidth()
             .testTag("tx_card_${tx.id}"),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = MaterialTheme.colorScheme.surface
+        shape = MaterialTheme.shapes.medium
     ) {
         Row(
             modifier = Modifier
@@ -645,7 +680,10 @@ private fun TransactionRowCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Surface(
                     color = if (isAssign) ledgerColors.dueContainer else ledgerColors.settledContainer,
                     shape = MaterialTheme.shapes.small
@@ -657,16 +695,13 @@ private fun TransactionRowCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                IconButton(
+                GenjutsuIconButton(
                     onClick = onDeleteClick,
+                    icon = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete ledger entry",
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("delete_tx_${tx.id}")
-                ) {
-                    Icon(
-                        Icons.Default.DeleteOutline,
-                        contentDescription = "Delete ledger entry",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
         }
     }

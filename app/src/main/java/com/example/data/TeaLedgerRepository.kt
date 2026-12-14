@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.util.Locale
 
 class TeaLedgerRepository(
     private val db: FirebaseFirestore,
@@ -179,12 +180,15 @@ class TeaLedgerRepository(
                 .get()
                 .await()
 
-            val batch = db.batch()
-            txQuerySnapshot.documents.forEach { batch.delete(it.reference) }
+            val txRefs = txQuerySnapshot.documents.map { it.reference }
             val creditorRef = userDoc(uid).collection("creditors").document(creditorId)
             docPath = creditorRef.path
-            batch.delete(creditorRef)
-            batch.commit().await()
+            val allToDelete = txRefs + creditorRef
+            allToDelete.chunked(450).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it) }
+                batch.commit().await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -321,7 +325,7 @@ class TeaLedgerRepository(
                 val currentStock = teaSnap.getDouble("stockKg") ?: 0.0
                 if (currentStock + 1e-6 < totalKg) {
                     throw IllegalStateException(
-                        "Insufficient stock: only ${String.format("%.2f", currentStock)} kg available."
+                        "Insufficient stock: only ${String.format(Locale.US, "%.2f", currentStock)} kg available."
                     )
                 }
                 val teaName = teaSnap.getString("name")?.ifBlank { "Tea" } ?: "Tea"

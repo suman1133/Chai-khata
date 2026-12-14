@@ -1,7 +1,6 @@
 package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,16 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,14 +33,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.TeaItem
+import com.example.ui.components.AnimatedMetricBar
+import com.example.ui.components.AnimatedNumericText
+import com.example.ui.components.GenjutsuButton
+import com.example.ui.components.TactileBentoCard
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.TabularAmountStyle
 import com.example.util.formatCompactNumber
@@ -76,7 +73,7 @@ fun TeaStockTab(
         ) {
             Spacer(Modifier.height(12.dp))
 
-            // 21st.dev Split Bento Warehouse Header
+            // Split Bento Warehouse Header with animated numeric KPIs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -88,8 +85,8 @@ fun TeaStockTab(
                         .weight(1.25f)
                         .fillMaxHeight(),
                     shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    color = MaterialTheme.colorScheme.surface
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    color = MaterialTheme.colorScheme.primary
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -98,19 +95,20 @@ fun TeaStockTab(
                         Text(
                             text = "WAREHOUSE STOCK",
                             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = formatKg(dashboard.totalStockKg),
+                        AnimatedNumericText(
+                            targetValue = dashboard.totalStockKg,
+                            formatter = ::formatKg,
                             style = TabularAmountStyle.copy(fontSize = 23.sp),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "${dashboard.teaItems.size} varieties active",
                             style = MaterialTheme.typography.labelSmall,
-                            color = ledgerColors.accent
+                            color = ledgerColors.settled
                         )
                     }
                 }
@@ -133,12 +131,11 @@ fun TeaStockTab(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = formatNepaliRupees(totalInventoryValue),
+                        AnimatedNumericText(
+                            targetValue = totalInventoryValue,
+                            formatter = ::formatNepaliRupees,
                             style = TabularAmountStyle.copy(fontSize = 17.sp),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -204,7 +201,8 @@ fun TeaStockTab(
                         TeaStockCard(
                             tea = tea,
                             onRestockClick = { restockTarget = tea },
-                            onEditClick = { onEditTea(tea) }
+                            onEditClick = { onEditTea(tea) },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -228,20 +226,19 @@ fun TeaStockTab(
 private fun TeaStockCard(
     tea: TeaItem,
     onRestockClick: () -> Unit,
-    onEditClick: () -> Unit
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isLowStock = tea.stockKg <= tea.defaultBagSizeKg
     val approxBags = if (tea.defaultBagSizeKg > 0.0) tea.stockKg / tea.defaultBagSizeKg else 0.0
     val stockFill = (approxBags / 6.0).toFloat().coerceIn(0.05f, 1f)
     val ledgerColors = LocalLedgerColors.current
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("tea_card_${tea.id}"),
+    TactileBentoCard(
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = MaterialTheme.colorScheme.surface
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("tea_card_${tea.id}")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -296,22 +293,11 @@ private fun TeaStockCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // Stock Level Meter
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(stockFill)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (isLowStock) ledgerColors.lowStock else ledgerColors.settled)
-                )
-            }
+            AnimatedMetricBar(
+                progress = stockFill,
+                fillColor = if (isLowStock) ledgerColors.lowStock else ledgerColors.settled,
+                height = 4.dp
+            )
 
             Spacer(Modifier.height(12.dp))
 
@@ -323,20 +309,20 @@ private fun TeaStockCard(
                 Text(
                     text = if (isLowStock) "Low stock — restock soon" else "In warehouse",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isLowStock) ledgerColors.lowStock else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isLowStock) ledgerColors.lowStock else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    GenjutsuButton(
                         onClick = onEditClick,
-                        shape = MaterialTheme.shapes.small,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        primary = false,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("edit_tea_${tea.id}")
+                        modifier = Modifier.testTag("edit_tea_${tea.id}")
                     ) {
                         Icon(
                             Icons.Default.Edit,
@@ -346,17 +332,11 @@ private fun TeaStockCard(
                         Spacer(Modifier.width(4.dp))
                         Text("Edit")
                     }
-                    Button(
+                    GenjutsuButton(
                         onClick = onRestockClick,
-                        shape = MaterialTheme.shapes.small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
+                        primary = true,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("restock_tea_${tea.id}")
+                        modifier = Modifier.testTag("restock_tea_${tea.id}")
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))

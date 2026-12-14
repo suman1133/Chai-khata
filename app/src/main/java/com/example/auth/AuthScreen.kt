@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Login
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +60,8 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.CompanySettings
 import com.example.data.CompanySettingsStore
+import com.example.ui.components.GenjutsuButton
+import com.example.ui.components.TactileBentoCard
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.studioDotGrid
 
@@ -189,11 +189,9 @@ fun AuthScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            Surface(
+            TactileBentoCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, outlineColor)
+                shape = MaterialTheme.shapes.large
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     FeatureRow(
@@ -241,7 +239,7 @@ fun AuthScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            Button(
+            GenjutsuButton(
                 onClick = {
                     errorMessage = null
                     isLoading = true
@@ -263,14 +261,9 @@ fun AuthScreen(
                     )
                 },
                 enabled = !isLoading && !isCheckingAutoSignIn,
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
+                primary = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
                     .testTag("google_sign_in_button")
             ) {
                 if (isLoading || isCheckingAutoSignIn) {

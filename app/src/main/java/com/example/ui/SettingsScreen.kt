@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,20 +33,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -79,6 +71,11 @@ import com.example.data.CreditorSummary
 import com.example.data.LedgerTransaction
 import com.example.data.TeaBreakdown
 import com.example.data.TransactionType
+import com.example.ui.components.GenjutsuButton
+import com.example.ui.components.GenjutsuIconButton
+import com.example.ui.components.GenjutsuSwitch
+import com.example.ui.components.GenjutsuTextField
+import com.example.ui.components.TactileBentoCard
 import com.example.ui.theme.AppThemeOption
 import com.example.ui.theme.CarbonCanvas
 import com.example.ui.theme.CarbonEmerald
@@ -109,10 +106,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val ledgerColors = LocalLedgerColors.current
 
-    var companyNameInput by remember(companySettings.companyName) {
+    var companyNameInput by remember {
         mutableStateOf(companySettings.companyName)
     }
-    var watermarkTextInput by remember(companySettings.watermarkText) {
+    var watermarkTextInput by remember {
         mutableStateOf(companySettings.watermarkText)
     }
 
@@ -145,17 +142,23 @@ fun SettingsScreen(
                     TopAppBar(
                         title = { Text("Settings") },
                         navigationIcon = {
-                            IconButton(
+                            GenjutsuIconButton(
                                 onClick = onClose,
-                                modifier = Modifier.testTag("settings_back_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                            }
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .testTag("settings_back_button")
+                            )
                         },
                         actions = {
-                            TextButton(
+                            GenjutsuButton(
                                 onClick = onClose,
-                                modifier = Modifier.testTag("settings_done_button")
+                                primary = true,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .padding(end = 10.dp)
+                                    .testTag("settings_done_button")
                             ) {
                                 Text("Done", fontWeight = FontWeight.SemiBold)
                             }
@@ -196,28 +199,27 @@ fun SettingsScreen(
                                         AppThemeOption.DARK -> CarbonCanvas to CarbonEmerald
                                         AppThemeOption.ADVANCE -> TeaParchmentBg to ForestTeaPrimary
                                     }
-                                    Surface(
+                                    TactileBentoCard(
+                                        onClick = { onSelectTheme(option) },
                                         shape = MaterialTheme.shapes.medium,
-                                        color = if (selected) {
+                                        containerColor = if (selected) {
                                             MaterialTheme.colorScheme.primaryContainer
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainerLow
                                         },
-                                        border = BorderStroke(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outline
-                                            }
-                                        ),
+                                        borderColor = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("theme_option_${option.name.lowercase()}")
-                                            .clickable { onSelectTheme(option) }
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(12.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
@@ -264,24 +266,19 @@ fun SettingsScreen(
                     // 2. Company Name & Logo Branding
                     item {
                         SettingsSectionCard(title = "COMPANY BRANDING") {
-                            OutlinedTextField(
+                            GenjutsuTextField(
                                 value = companyNameInput,
                                 onValueChange = { raw ->
                                     if (raw.length <= 40) {
                                         companyNameInput = raw
                                         onUpdateCompanySettings(
-                                            companySettings.copy(
-                                                companyName = raw.trim().ifBlank { CompanySettings.DEFAULT_COMPANY_NAME }
-                                            )
+                                            companySettings.copy(companyName = raw)
                                         )
                                     }
                                 },
-                                label = { Text("Company / Business Name") },
-                                placeholder = { Text("e.g. Jyoti Tea") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("settings_company_name_input")
+                                label = "Company / Business Name",
+                                placeholder = "e.g. Jyoti Tea",
+                                inputTestTag = "settings_company_name_input"
                             )
 
                             Spacer(Modifier.height(4.dp))
@@ -350,20 +347,15 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Button(
+                                GenjutsuButton(
                                     onClick = {
                                         photoPickerLauncher.launch(
                                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                         )
                                     },
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
+                                    primary = true,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
                                         .testTag("upload_logo_button")
                                 ) {
                                     Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -372,16 +364,14 @@ fun SettingsScreen(
                                 }
 
                                 if (logoBitmap != null) {
-                                    OutlinedButton(
+                                    GenjutsuButton(
                                         onClick = {
                                             CompanySettingsStore.clearLogo(context)
                                             onUpdateCompanySettings(companySettings.copy(logoPath = null))
                                         },
-                                        shape = MaterialTheme.shapes.medium,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier
-                                            .height(48.dp)
-                                            .testTag("remove_logo_button")
+                                        primary = false,
+                                        contentColor = ledgerColors.due,
+                                        modifier = Modifier.testTag("remove_logo_button")
                                     ) {
                                         Icon(
                                             Icons.Default.DeleteOutline,
@@ -413,7 +403,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                GenjutsuSwitch(
                                     checked = companySettings.watermarkEnabled,
                                     onCheckedChange = { enabled ->
                                         onUpdateCompanySettings(companySettings.copy(watermarkEnabled = enabled))
@@ -424,7 +414,7 @@ fun SettingsScreen(
 
                             if (companySettings.watermarkEnabled) {
                                 Spacer(Modifier.height(12.dp))
-                                OutlinedTextField(
+                                GenjutsuTextField(
                                     value = watermarkTextInput,
                                     onValueChange = { raw ->
                                         if (raw.length <= 36) {
@@ -432,12 +422,9 @@ fun SettingsScreen(
                                             onUpdateCompanySettings(companySettings.copy(watermarkText = raw))
                                         }
                                     },
-                                    label = { Text("Watermark Text") },
-                                    placeholder = { Text("Defaults to ${companySettings.effectiveCompanyName}") },
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("watermark_text_input")
+                                    label = "Watermark Text",
+                                    placeholder = "Defaults to ${companySettings.effectiveCompanyName}",
+                                    inputTestTag = "watermark_text_input"
                                 )
 
                                 if (logoBitmap != null) {
@@ -455,7 +442,7 @@ fun SettingsScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        Switch(
+                                        GenjutsuSwitch(
                                             checked = companySettings.useLogoAsWatermark,
                                             onCheckedChange = { useLogo ->
                                                 onUpdateCompanySettings(
@@ -587,7 +574,7 @@ fun SettingsScreen(
                             }
 
                             Spacer(Modifier.height(10.dp))
-                            OutlinedButton(
+                            GenjutsuButton(
                                 onClick = {
                                     val sampleCreditor = Creditor(
                                         id = "sample",
@@ -635,11 +622,9 @@ fun SettingsScreen(
                                         companySettings = companySettings
                                     )
                                 },
-                                shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                primary = false,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
                                     .testTag("test_sample_pdf_button")
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -672,13 +657,11 @@ fun SettingsScreen(
                                         )
                                     }
                                 }
-                                OutlinedButton(
+                                GenjutsuButton(
                                     onClick = onSignOut,
-                                    shape = MaterialTheme.shapes.medium,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("settings_sign_out_button")
+                                    primary = false,
+                                    contentColor = ledgerColors.due,
+                                    modifier = Modifier.testTag("settings_sign_out_button")
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Logout,
@@ -703,11 +686,9 @@ private fun SettingsSectionCard(
     title: String,
     content: @Composable () -> Unit
 ) {
-    Surface(
+    TactileBentoCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        shape = MaterialTheme.shapes.large
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
