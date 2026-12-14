@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "Creditor": {
+      "title": "Creditor",
+      "description": "A wholesale or retail tea buyer with optional shop GPS coordinates for delivery mapping.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant UID owning this creditor record."
+        },
+        "name": {
+          "type": "string",
+          "description": "Creditor or shop display name."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number used for WhatsApp reminders."
+        },
+        "address": {
+          "type": "string",
+          "description": "Shop street, market, or town address."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Optional shop latitude coordinate."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Optional shop longitude coordinate."
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "Optional map pin landmark label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "phone", "address", "createdAt", "updatedAt"]
+    },
+    "TeaItem": {
+      "title": "TeaItem",
+      "description": "A tea variety in the merchant's warehouse inventory with default rate and bag weight.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant UID owning this tea item."
+        },
+        "name": {
+          "type": "string",
+          "description": "Tea variety name (e.g., Ilam Orthodox)."
+        },
+        "grade": {
+          "type": "string",
+          "description": "Tea grade or category (e.g., CTC, Orthodox, Green, Dust)."
+        },
+        "stockKg": {
+          "type": "number",
+          "description": "Available warehouse stock in kilograms."
+        },
+        "defaultRatePerKg": {
+          "type": "number",
+          "description": "Default selling rate per kilogram in Nepali Rupees."
+        },
+        "defaultBagSizeKg": {
+          "type": "number",
+          "description": "Default weight per sack/bag in kilograms."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "grade", "stockKg", "defaultRatePerKg", "defaultBagSizeKg", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "An immutable tea assignment or cash payment entry in a creditor's ledger.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant UID owning this transaction."
+        },
+        "creditorId": {
+          "type": "string",
+          "description": "ID of the creditor document this entry belongs to."
+        },
+        "teaItemId": {
+          "type": "string",
+          "description": "Optional ID of the assigned tea item (omitted for PAYMENT entries)."
+        },
+        "teaNameSnapshot": {
+          "type": "string",
+          "description": "Snapshot of tea variety name at assignment time."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ASSIGN_TEA", "PAYMENT"],
+          "description": "Transaction category."
+        },
+        "bags": {
+          "type": "number",
+          "description": "Number of bags/sacks assigned."
+        },
+        "bagSizeKg": {
+          "type": "number",
+          "description": "Weight per bag in kilograms."
+        },
+        "looseKg": {
+          "type": "number",
+          "description": "Additional loose kilograms assigned."
+        },
+        "quantityKg": {
+          "type": "number",
+          "description": "Total kilograms assigned ((bags * bagSizeKg) + looseKg)."
+        },
+        "ratePerKg": {
+          "type": "number",
+          "description": "Rate per kilogram in Nepali Rupees."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total billed or paid amount in Nepali Rupees."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note or payment mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "creditorId",
+        "teaNameSnapshot",
+        "type",
+        "bags",
+        "bagSizeKg",
+        "looseKg",
+        "quantityKg",
+        "ratePerKg",
+        "amount",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/creditors/{creditorId}": {
+      "schema": { "$ref": "#/entities/Creditor" },
+      "description": "Per-user tea creditors and their optional map coordinates."
+    },
+    "/users/{userId}/teaItems/{teaItemId}": {
+      "schema": { "$ref": "#/entities/TeaItem" },
+      "description": "Per-user tea inventory varieties and warehouse stock."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Per-user immutable tea assignment and cash collection entries."
+    }
+  }
+}

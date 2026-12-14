@@ -1,0 +1,6 @@
+{
+  "name": "ChaiKhata",
+  "description": "Tea inventory and creditors ledger with Google Maps delivery navigation and Firebase sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

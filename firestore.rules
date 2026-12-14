@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Domain validation helpers
+    function isValidCreditor(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.phone is string && data.phone.size() <= 24 &&
+             data.address is string && data.address.size() <= 160 &&
+             (!('latitude' in data) || (
+               data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+               'longitude' in data && data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0
+             )) &&
+             (!('longitude' in data) || (
+               'latitude' in data && data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0
+             )) &&
+             (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() <= 160));
+    }
+
+    function isValidTeaItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 40 &&
+             data.stockKg is number && data.stockKg >= 0.0 && data.stockKg <= 1000000.0 &&
+             data.defaultRatePerKg is number && data.defaultRatePerKg >= 0.0 && data.defaultRatePerKg <= 1000000.0 &&
+             data.defaultBagSizeKg is number && data.defaultBagSizeKg > 0.0 && data.defaultBagSizeKg <= 500.0;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.creditorId) &&
+             data.teaNameSnapshot is string && data.teaNameSnapshot.size() <= 80 &&
+             data.type in ['ASSIGN_TEA', 'PAYMENT'] &&
+             data.bags is number && data.bags >= 0.0 && data.bags <= 100000.0 &&
+             data.bagSizeKg is number && data.bagSizeKg >= 0.0 && data.bagSizeKg <= 500.0 &&
+             data.looseKg is number && data.looseKg >= 0.0 && data.looseKg <= 100000.0 &&
+             data.quantityKg is number && data.quantityKg >= 0.0 && data.quantityKg <= 1000000.0 &&
+             data.ratePerKg is number && data.ratePerKg >= 0.0 && data.ratePerKg <= 1000000.0 &&
+             data.amount is number && data.amount >= 0.0 && data.amount <= 100000000.0 &&
+             data.note is string && data.note.size() <= 200 &&
+             (
+               (data.type == 'ASSIGN_TEA' &&
+                'teaItemId' in data && isValidId(data.teaItemId) &&
+                data.teaNameSnapshot.size() >= 1 &&
+                data.quantityKg > 0.0) ||
+               (data.type == 'PAYMENT' &&
+                !('teaItemId' in data) &&
+                data.amount > 0.0)
+             );
+    }
+
+    // User-scoped collections
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /creditors/{creditorId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(creditorId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(creditorId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'phone', 'address', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'phone', 'address', 'latitude', 'longitude', 'locationLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidCreditor(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(creditorId) &&
+                         isValidCreditor(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().keys().hasOnly(['userId', 'name', 'phone', 'address', 'latitude', 'longitude', 'locationLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'address', 'latitude', 'longitude', 'locationLabel', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(creditorId);
+      }
+
+      match /teaItems/{teaItemId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(teaItemId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(teaItemId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'grade', 'stockKg', 'defaultRatePerKg', 'defaultBagSizeKg', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'grade', 'stockKg', 'defaultRatePerKg', 'defaultBagSizeKg', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTeaItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(teaItemId) &&
+                         isValidTeaItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['stockKg', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'grade', 'stockKg', 'defaultRatePerKg', 'defaultBagSizeKg', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(teaItemId);
+      }
+
+      match /transactions/{transactionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(transactionId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'creditorId', 'teaNameSnapshot', 'type',
+                           'bags', 'bagSizeKg', 'looseKg', 'quantityKg',
+                           'ratePerKg', 'amount', 'note', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'creditorId', 'teaItemId', 'teaNameSnapshot', 'type',
+                           'bags', 'bagSizeKg', 'looseKg', 'quantityKg',
+                           'ratePerKg', 'amount', 'note', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidTransaction(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/creditors/$(incoming().creditorId)) &&
+                         (
+                           incoming().type == 'PAYMENT' ||
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/teaItems/$(incoming().teaItemId))
+                         );
+
+        // Ledger entries are immutable once recorded; delete & re-enter to correct
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+    }
+  }
+}

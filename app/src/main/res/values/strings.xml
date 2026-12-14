@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">ChaiKhata</string>
+    <string name="auth_subtitle">Tea inventory, credit ledger, and delivery map synced across your devices.</string>
+    <string name="auth_feature_stock_title">Bags &amp; Loose Kg Inventory</string>
+    <string name="auth_feature_stock_desc">Assign sacks or loose weight and auto-deduct warehouse stock.</string>
+    <string name="auth_feature_maps_title">Creditor Pins &amp; Delivery Navigation</string>
+    <string name="auth_feature_maps_desc">Pin buyer shops on Google Maps and launch turn-by-turn routes.</string>
+    <string name="auth_feature_sync_title">WhatsApp, PDF &amp; Cloud Backup</string>
+    <string name="auth_feature_sync_desc">Send Nepali Rupee reminders and A4 statements anytime.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_checking_session">Checking session...</string>
+    <string name="auth_signing_in">Signing in...</string>
+    <string name="tab_creditors">Creditors</string>
+    <string name="tab_tea_stock">Tea Stock</string>
+    <string name="tab_delivery_map">Delivery Map</string>
+    <string name="total_to_receive">Total To Receive</string>
+    <string name="tea_assigned_label">Tea Assigned</string>
+    <string name="search_creditors_hint">Search creditor, phone, or shop</string>
+    <string name="only_pending_payments">Only pending due</string>
+    <string name="no_creditors_title">No creditors yet</string>
+    <string name="no_creditors_desc">Tap + to add your first buyer and track tea assigned &amp; money due.</string>
+    <string name="no_tea_title">No tea varieties yet</string>
+    <string name="no_tea_desc">Tap + to add Ilam Orthodox, CTC, or Dust tea stock.</string>
+    <string name="no_pinned_title">No pinned shop locations</string>
+    <string name="no_pinned_desc">Edit or add a creditor and tap Pick Location on Map to pin their shop.</string>
+    <string name="action_assign_tea">Assign Tea</string>
+    <string name="action_receive_cash">Receive Cash</string>
+    <string name="action_navigate">Navigate</string>
+    <string name="action_whatsapp">WhatsApp</string>
+    <string name="action_pdf">PDF</string>
+    <string name="action_csv">CSV</string>
+    <string name="sign_out">Sign out</string>
+</resources>
